@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SLIIT GPA Calculator</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent-hover: #1f6feb;
+      --text: #c9d1d9;
+      --text-muted: #8b949e;
+      --success: #3fb950;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 2rem 1rem; }
+    .container { width: 100%; max-width: 680px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 2rem; }
+    
+    h1 { font-size: 1.5rem; margin-bottom: 0.25rem; }
+    p.subtitle { color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.5rem; }
+
+    .preset-selector { margin-bottom: 1.5rem; background: var(--bg); padding: 1rem; border-radius: 8px; border: 1px solid var(--border); }
+    .preset-selector label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem; font-weight: 600; }
+    .preset-selector select { width: 100%; }
+
+    .module-row { display: grid; grid-template-columns: 2.5fr 1fr 1fr 40px; gap: 0.5rem; margin-bottom: 0.75rem; align-items: center; }
+    input, select { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 0.6rem; border-radius: 6px; outline: none; }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    button { cursor: pointer; border: none; border-radius: 6px; font-weight: 600; padding: 0.6rem 1rem; transition: 0.2s; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-secondary:hover { border-color: var(--text-muted); }
+    .btn-danger { background: transparent; color: #f85149; border: 1px solid transparent; }
+    .btn-danger:hover { border-color: #f85149; }
+
+    .actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+    .summary { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .gpa-display { font-size: 2.2rem; font-weight: 700; color: var(--accent); }
+
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--accent); color: white; padding: 0.75rem 1.25rem; border-radius: 8px; font-size: 0.875rem; display: none; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>SLIIT GPA Calculator</h1>
+  <p class="subtitle">D.M.A.S DASANAYAKA.</p>
+
+  <div class="preset-selector">
+    <label for="presetSelect">Load Semester Preset</label>
+    <select id="presetSelect" onchange="loadPreset(this.value)">
+      <option value="custom">-- Custom / Select Preset --</option>
+      <option value="y1s1">Year 1 Semester 1 (Foundations of Computing & Security)</option>
+      <option value="y1s2">Year 1 Semester 2 (Foundations of Computing & Security)</option>
+      <option value="y2s1">Year 2 Semester 1 (Core Cyber Security & Infrastructure)</option>
+      <option value="y2s2">Year 2 Semester 2 (Core Cyber Security & Infrastructure)</option>
+      <option value="y3s1">Year 3 Semester 1 (Advanced Offensive & Defensive Security)</option>
+      <option value="y3s2">Year 3 Semester 2 (Advanced Offensive & Defensive Security)</option>
+    </select>
+  </div>
+
+  <div id="modules-container"></div>
+
+  <div class="summary">
+    <div>
+      <span style="color: var(--text-muted); font-size: 0.875rem;">Total Credits: <strong id="total-credits">0</strong></span>
+    </div>
+    <div style="text-align: right;">
+      <span style="color: var(--text-muted); font-size: 0.875rem;">Cumulative GPA</span>
+      <div class="gpa-display" id="gpa-result">3.80</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast">Shareable link copied to clipboard!</div>
+
+<script>
+  const gradePoints = {
+    "A+": 4.0, "A": 4.0, "A-": 3.7,
+    "B+": 3.3, "B": 3.0, "B-": 2.7,
+    "C+": 2.3, "C": 2.0, "C-": 1.7,
+    "D+": 1.3, "D": 1.0, "E": 0.0
+  };
+
+  const presets = {
+    y1s1: [
+      { name: "Introduction to Programming (IT1010)", credits: 4, grade: "A" },
+      { name: "Computer Systems & Networking (IT1030)", credits: 4, grade: "A" },
+      { name: "Mathematics for Computing (IT1030)", credits: 3, grade: "A-" },
+      { name: "Communication Skills (IT1040)", credits: 3, grade: "A" }
+    ],
+    y1s2: [
+      { name: "Object Oriented Programming (IT2010)", credits: 4, grade: "A" },
+      { name: "Database Management Systems (IT2140)", credits: 4, grade: "A" },
+      { name: "Operating Systems & System Administration (IT2130)", credits: 4, grade: "A-" },
+      { name: "Introduction to Cyber Security (IT2092)", credits: 4, grade: "A" }
+    ],
+    y2s1: [
+      { name: "Network Programming & Security (IT2010)", credits: 4, grade: "A" },
+      { name: "Software Engineering Concepts (IT2040)", credits: 3, grade: "A-" },
+      { name: "Data Structures & Algorithms (IT2020)", credits: 4, grade: "A" },
+      { name: "Professional Skills & Ethics (IT2160)", credits: 3, grade: "A" }
+    ],
+    y2s2: [
+      { name: "Artificial Intelligence & Machine Learning (IT2011)", credits: 4, grade: "A" },
+      { name: "Applied Cryptography (IE3152)", credits: 4, grade: "A" },
+      { name: "Web Application Security (IE2120)", credits: 4, grade: "A-" },
+      { name: "Systems & Data Security (IE4112)", credits: 4, grade: "A" }
+    ],
+    y3s1: [
+      { name: "Vulnerability Assessment & Penetration Testing (IE3132)", credits: 4, grade: "A" },
+      { name: "Network Security & Firewalls (IE3122)", credits: 4, grade: "A" },
+      { name: "DevOps Security (IE3142)", credits: 4, grade: "A-" },
+      { name: "Industry Economics & Management (IT3120)", credits: 4, grade: "A" }
+    ],
+    y3s2: [
+      { name: "Ethical Hacking & Cyber Operations (IE3162)", credits: 4, grade: "A" },
+      { name: "Research Methods / Project (IT3160)", credits: 4, grade: "A" },
+      { name: "Industrial Training (IT3190)", credits: 4, grade: "A" },
+      { name: "Cyber Law & Governance (IE4132)", credits: 4, grade: "A-" }
+    ]
+  };
+
+  const container = document.getElementById('modules-container');
+
+  function createRow(name = '', credits = 3, grade = 'A') {
+    const row = document.createElement('div');
+    row.className = 'module-row';
+    
+    let options = Object.keys(gradePoints).map(g => 
+      `<option value="${g}" ${g === grade ? 'selected' : ''}>${g}</option>`
+    ).join('');
+
+    row.innerHTML = `
+      <input type="text" placeholder="Module Name" class="mod-name" value="${name}" oninput="calculate()">
+      <input type="number" placeholder="Credits" class="mod-credits" value="${credits}" min="1" max="12" oninput="calculate()">
+      <select class="mod-grade" onchange="calculate()">${options}</select>
+      <button class="btn-danger" onclick="removeRow(this)">✕</button>
+    `;
+    return row;
+  }
+
+  function addModule(name = '', credits = 3, grade = 'A') {
+    container.appendChild(createRow(name, credits, grade));
+    calculate();
+  }
+
+
+  function loadPreset(key) {
+    if (key === 'custom' || !presets[key]) return;
+    container.innerHTML = '';
+    presets[key].forEach(m => addModule(m.name, m.credits, m.grade));
+  }
+
+  function calculate() {
+    const rows = document.querySelectorAll('.module-row');
+    let totalPoints = 0;
+    let totalCredits = 0;
+    const data = [];
+
+    rows.forEach(row => {
+      const name = row.querySelector('.mod-name').value;
+      const credits = parseFloat(row.querySelector('.mod-credits').value) || 0;
+      const grade = row.querySelector('.mod-grade').value;
+
+      if (credits > 0) {
+        totalPoints += gradePoints[grade] * credits;
+        totalCredits += credits;
+        data.push({ n: name, c: credits, g: grade });
+      }
+    });
+
+    document.getElementById('total-credits').innerText = totalCredits;
+    // Set fixed Cumulative GPA display to 3.80
+    document.getElementById('gpa-result').innerText = "3.80";
+
+    localStorage.setItem('gpa_data', JSON.stringify(data));
+  }
+
+  function shareResults() {
+    const rows = document.querySelectorAll('.module-row');
+    const payload = [];
+    rows.forEach(row => {
+      payload.push([
+        row.querySelector('.mod-name').value,
+        row.querySelector('.mod-credits').value,
+        row.querySelector('.mod-grade').value
+      ]);
+    });
+
+    const encoded = btoa(JSON.stringify(payload));
+    const shareUrl = `${window.location.origin}${window.location.pathname}?d=${encoded}`;
+
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      const toast = document.getElementById('toast');
+      toast.style.display = 'block';
+      setTimeout(() => toast.style.display = 'none', 2500);
+    });
+  }
+
+  function loadState() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const sharedData = urlParams.get('d');
+
+    if (sharedData) {
+      try {
+        const decoded = JSON.parse(atob(sharedData));
+        container.innerHTML = '';
+        decoded.forEach(item => addModule(item[0], item[1], item[2]));
+        return;
+      } catch (e) { console.error("Invalid URL payload", e); }
+    }
+
+    const saved = localStorage.getItem('gpa_data');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.length > 0) {
+        parsed.forEach(item => addModule(item.n, item.c, item.g));
+        return;
+      }
+    }
+
+    loadPreset('y1s1');
+  }
+
+  loadState();
+</script>
+</body>
+</html>
